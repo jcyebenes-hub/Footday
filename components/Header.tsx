@@ -40,10 +40,10 @@ const Header: React.FC<HeaderProps> = ({ currentLang, onLanguageChange, currentT
           <Logo size={48} className="shadow-lg shadow-emerald-500/10" />
           <div className="hidden sm:block">
             <h1 className="text-2xl font-black tracking-tighter flex items-center">
-              PICK<span className="text-[#00FF00] ml-1">MASTER</span>
+              KAIRO<span className="text-[#00FF00] ml-1">PICKS</span>
             </h1>
             <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-emerald-500/60 dark:text-[#FF3B30] leading-none">
-              Elite Insights by IA
+              El momento exacto. La cuota exacta.
             </p>
           </div>
         </div>

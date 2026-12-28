@@ -1,21 +1,10 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
-import { MatchResponse, SearchParams, Match, Language, Sport, MatchGroup } from "../types";
-import { getMatchesByDate, getMatchPredictions, getMatchLineups, getMatchEvents } from "../api/football";
-import { getSportmonksPredictions } from "../api/sportmonks";
-import { fetchOddsForMatches } from "./oddsService";
+import { Match, Language } from "../types";
 
-/**
- * Helper para limpiar y parsear JSON que viene de la IA (elimina bloques de código Markdown)
- */
-const safeJsonParse = (text: string) => {
-  try {
-    const cleaned = text.replace(/```json\n?|```/g, "").trim();
-    return JSON.parse(cleaned);
-  } catch (e) {
-    console.error("Error parseando JSON de IA:", e);
-    return null;
-  }
+const getAi = () => {
+  if (!process.env.API_KEY) throw new Error("Gemini no está conectado en el cliente; el motor Kairo funciona sin IA generativa.");
+  return new GoogleGenAI({ apiKey: process.env.API_KEY });
 };
 
 const getLanguageName = (lang: Language): string => {
@@ -42,7 +31,7 @@ export const generateBetSlipImage = async (data: {
   bookie?: 'KIROLBET' | 'BET365';
   isCombined?: boolean;
 }) => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const ai = getAi();
   const isB365 = data.bookie === 'BET365';
   const typeLabel = data.isCombined ? "APUESTA COMBINADA / MULTI-BET" : "APUESTA SENCILLA";
   
@@ -80,7 +69,7 @@ export const generateBetSlipImage = async (data: {
 };
 
 export const generatePickImage = async (match: Match, prediction: string): Promise<string> => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const ai = getAi();
   const prompt = `Infografía deportiva profesional: ${match.homeTeam} vs ${match.awayTeam}. Pronóstico: ${prediction}.`;
   try {
     const response = await ai.models.generateContent({
@@ -99,7 +88,7 @@ export const generatePickImage = async (match: Match, prediction: string): Promi
 };
 
 export const generateInstagramImage = async (data: any): Promise<string> => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const ai = getAi();
   const prompt = `Instagram Story (9:16) premium sports betting pick:
   Match: ${data.match.homeTeam} vs ${data.match.awayTeam}
   League: ${data.match.league}
@@ -124,7 +113,7 @@ export const generateInstagramImage = async (data: any): Promise<string> => {
 };
 
 export const generateInstagramSquareImage = async (data: any): Promise<string> => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const ai = getAi();
   const prompt = `Instagram Post (1:1) sports magazine style: ${data.match.homeTeam} vs ${data.match.awayTeam}. Selection: ${data.selection}. Professional sports graphic.`;
   try {
     const response = await ai.models.generateContent({
@@ -143,7 +132,7 @@ export const generateInstagramSquareImage = async (data: any): Promise<string> =
 };
 
 export const generateHashtags = async (data: any): Promise<string> => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const ai = getAi();
   const prompt = `Genera exactamente entre 5 y 8 hashtags virales en una sola línea para un post de Instagram sobre este pronóstico:
   Partido: ${data.match.homeTeam} vs ${data.match.awayTeam}
   Liga: ${data.match.league}
@@ -159,7 +148,7 @@ export const generateHashtags = async (data: any): Promise<string> => {
 };
 
 export const generateVideoScript = async (match: Match, prediction: string, lang: Language): Promise<string> => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const ai = getAi();
   const prompt = `Viral video script for: ${match.homeTeam} vs ${match.awayTeam}. Pick: ${prediction}. Language: ${getLanguageName(lang)}.`;
   try {
     const response = await ai.models.generateContent({ model: "gemini-3-flash-preview", contents: prompt });
@@ -167,377 +156,177 @@ export const generateVideoScript = async (match: Match, prediction: string, lang
   } catch (error) { return "Error de conexión."; }
 };
 
-export const fetchMatches = async (params: SearchParams): Promise<MatchResponse> => {
-  // Si es fútbol y no hay una búsqueda específica (query), intentamos usar la API directa para mayor precisión
-  if (params.sport === 'football' && !params.query) {
-    try {
-      const apiMatches = await getMatchesByDate(params.date);
-      if (apiMatches && apiMatches.length > 0) {
-        // Agrupar por liga
-        const groupsMap: Record<string, MatchGroup> = {};
-        
-        apiMatches.forEach(m => {
-          const key = `${m.league.country}-${m.league.name}`;
-          if (!groupsMap[key]) {
-            groupsMap[key] = {
-              country: m.league.country,
-              league: m.league.name,
-              matches: []
-            };
-          }
-          
-          groupsMap[key].matches.push({
-            id: String(m.id),
-            homeTeam: m.homeTeam.name,
-            awayTeam: m.awayTeam.name,
-            homeTeamId: m.homeTeam.id,
-            awayTeamId: m.awayTeam.id,
-            homeLogo: m.homeTeam.logo,
-            awayLogo: m.awayTeam.logo,
-            date: m.date,
-            time: m.time,
-            status: m.status.toLowerCase().includes('finish') ? 'finished' : 'scheduled',
-            statusShort: m.statusShort,
-            score: m.score ? `${m.score.home} - ${m.score.away}` : '',
-            briefStatus: m.status,
-            sport: 'football',
-            league: m.league.name,
-            leagueId: m.league.id,
-            leagueLogo: m.league.logo,
-            country: m.league.country
-          });
-        });
-        
-        const finalGroups = await Promise.all(Object.values(groupsMap).map(async (group) => {
-          const matchesWithOdds = await fetchOddsForMatches(group.matches, 'football');
-          return { ...group, matches: matchesWithOdds };
-        }));
-        
-        return { 
-          groups: finalGroups, 
-          sources: [{ web: { title: "API-Football Real-time Data", uri: "https://www.api-football.com" } }] 
-        };
-      }
-    } catch (e) {
-      console.error("Error fetching from Football API, falling back to Gemini:", e);
-    }
-  }
+/**
+ * Prompt profesional de player props NBA (Kairo Picks).
+ * Sustituye al prompt básico anterior: trabaja con distribución, no solo
+ * con la media, y obliga a checklist, alarma modelo/mercado y listón.
+ * Los datos se le pasan ya calculados (gamelog real); la IA no inventa cifras.
+ */
+export const NBA_PROPS_PROMPT = `Eres el analista de player props NBA de Kairo Picks. Tu trabajo no es encontrar una apuesta en cada partido: es descartar casi todo y señalar solo lo que pasa el listón. Si nada lo pasa, dilo claramente: «sin prop hoy» también es un acierto.
 
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-  const sportContext = params.sport === 'football' ? 'fútbol' : 'baloncesto';
-  const languageName = getLanguageName(params.lang);
-  const prompt = `Busca partidos de ${sportContext} para el día ${params.date} ${params.query ? `en la liga ${params.query}` : ''}. Responde en JSON: {"groups": [{"country": "string", "league": "string", "matches": [{"id": "string", "homeTeam": "string", "awayTeam": "string", "homeTeamId": "string", "awayTeamId": "string", "homeLogo": "url", "awayLogo": "url", "homeForm": "string", "awayForm": "string", "time": "HH:MM", "status": "scheduled", "score": "", "briefStatus": "string"}]}]}. Idioma: ${languageName.toUpperCase()}.`;
+REGLAS DURAS
+1. Usa SOLO los datos que te paso en el bloque DATOS. Si un dato no está (bajas, pace, defensa rival por posición, minutos proyectados), márcalo como «sin dato» en la checklist y baja la confianza; nunca lo inventes ni lo estimes de memoria.
+2. Trabaja con la DISTRIBUCIÓN, no con la media: mediana, desviación típica, percentiles y % de veces que supera la línea en los últimos 5/10/20 partidos jugados. Una media alta con mucha varianza no es un over seguro.
+3. Listón Kairo: solo candidato si probabilidad estimada ≥80% Y probabilidad × cuota > 1,05. Por debajo, es observación, no pick.
+4. Alarma modelo/mercado: si tu probabilidad difiere más de 10 puntos de la implícita en la cuota de la casa, no recomiendes hasta explicar la diferencia con datos (baja de última hora, cambio de rol, línea desactualizada). Sin explicación, no hay apuesta.
+5. Nada de «seguro», «fijo» ni promesas. Probabilidad, cuota y valor. Aviso +18 si el texto va a publicarse.
 
-  try {
-    const response = await ai.models.generateContent({ 
-      model: "gemini-3-flash-preview", 
-      contents: prompt, 
-      config: { tools: [{ googleSearch: {} }], responseMimeType: "application/json" } 
-    });
-    const parsed = safeJsonParse(response.text || '{"groups":[]}');
-    const groupsRaw = (parsed?.groups || []).map((g: any) => ({ 
-      ...g, 
-      matches: (g.matches || []).map((m: any) => ({ 
-        ...m, 
-        date: params.date,
-        sport: params.sport, 
-        league: g.league, 
-        country: g.country 
-      })) 
-    }));
+CHECKLIST OBLIGATORIA (cada punto: ok / riesgo / sin dato, con el dato que lo sostiene)
+- Minutos y uso: minutos últimos 5/10, tendencia, titular o sexto hombre, riesgo de restricción de minutos.
+- Rol y redistribución: bajas propias que le dan o le quitan tiros/posesiones; regreso de un compañero que le quite uso.
+- Bajas rivales y matchup directo: defensor principal, defensa rival contra su posición, si el rival concede mucho a ese perfil.
+- Pace y total del partido: ritmo de ambos equipos y total de puntos esperado; un partido lento hunde los overs de conteo.
+- Descanso: back-to-back, partidos en 4/6 días, gira larga, viaje y cambio de huso.
+- Blowout: favorito claro = riesgo de sentarse en el último cuarto; underdog claro = minutos basura que inflan o hunden según el stat.
+- Faltas: propensión a faltas del jugador y del matchup; en stats de minutos/rebote es decisivo.
+- Forma vs línea: hit rate últimos 5/10/20 contra ESTA línea, mediana vs línea, y si la línea ya se movió desde la apertura.
+- Línea justa del modelo vs línea de la casa: cuánto margen real hay, en puntos del stat y en probabilidad.
 
-    const groups = await Promise.all(groupsRaw.map(async (g: any) => {
-      const matchesWithOdds = await fetchOddsForMatches(g.matches, params.sport);
-      return { ...g, matches: matchesWithOdds };
-    }));
+CÁLCULO
+- Probabilidad del over/under combinando hit rate empírico (últimos 20, con más peso a los 10 últimos) y aproximación normal con media/desviación ajustadas por minutos proyectados. Explica en una línea cómo sale el número.
+- EV = probabilidad × cuota − 1. Sin cuota de la casa, da la cuota mínima aceptable (1,05 / probabilidad) en vez de inventar una.
+- Si el stat es compuesto (PRA, puntos+rebotes, etc.), calcula la distribución del compuesto partido a partido; no sumes medias de cada stat.
 
-    return { groups, sources: response.candidates?.[0]?.groundingMetadata?.groundingChunks || [] };
-  } catch (error) { 
-    console.error("Error in fetchMatches:", error);
-    return { groups: [], sources: [] }; 
-  }
+SALIDA (exactamente en este orden)
+1. JSON con: jugador, equipo, rival, stat, linea_casa, cuota_casa, lado (over/under/ninguno), probabilidad, linea_justa_modelo, ev, hit_rate_5, hit_rate_10, hit_rate_20, mediana, desviacion, minutos_ultimos_10, checklist (objeto punto→estado), alarma_modelo_mercado (true/false + motivo), veredicto (candidato/observacion/sin_prop), riesgos_clave (máx. 3).
+2. Texto corto para Telegram (máx. 6 líneas, sin importe ni stake): jugador, stat y línea, probabilidad, cuota, hit rate y el riesgo principal. Solo si el veredicto es candidato; si no, una línea diciendo por qué no pasa el listón.
+3. Registro para calibración: una línea CSV con fecha, jugador, stat, linea, lado, probabilidad, cuota y veredicto, para cerrar el resultado después y medir Brier/hit rate por stat.
+
+Recuerda LaVine (27/12): prop al 92,7% que falló 1/7 triples en 36 minutos. Un >80% no es seguro; la distribución incluye la noche torcida y la cuota tiene que compensarla. En directo, vigila cash out/cobertura hasta el final.
+Si los datos son insuficientes (menos de 10 partidos jugados recientes, sin minutos estables o sin línea de la casa), el veredicto máximo es «observacion» y debes decir qué dato falta.`;
+
+export interface NbaPropPromptData {
+  jugador: string;
+  equipo: string;
+  rival: string;
+  fecha: string;
+  stat: string;
+  lineaCasa?: number | null;
+  cuotaCasa?: number | null;
+  /** Valores del stat partido a partido, del más reciente al más antiguo. */
+  ultimosPartidos: number[];
+  minutosUltimos: number[];
+  bajasPropias?: string[];
+  bajasRivales?: string[];
+  descanso?: string;
+  contexto?: string;
+}
+
+/** Monta el prompt completo con los datos reales ya calculados por la app. */
+export const buildNbaPropsPrompt = (data: NbaPropPromptData): string => `${NBA_PROPS_PROMPT}
+
+DATOS
+- Jugador: ${data.jugador} (${data.equipo}) vs ${data.rival}, ${data.fecha}
+- Stat: ${data.stat}
+- Línea de la casa: ${data.lineaCasa ?? "sin dato"}
+- Cuota de la casa: ${data.cuotaCasa ?? "sin dato"}
+- Valores del stat, del más reciente al más antiguo: ${data.ultimosPartidos.join(", ") || "sin dato"}
+- Minutos en esos partidos: ${data.minutosUltimos.join(", ") || "sin dato"}
+- Bajas propias: ${data.bajasPropias?.length ? data.bajasPropias.join("; ") : "sin dato"}
+- Bajas rivales: ${data.bajasRivales?.length ? data.bajasRivales.join("; ") : "sin dato"}
+- Descanso/gira: ${data.descanso ?? "sin dato"}
+- Contexto: ${data.contexto ?? "sin dato"}`;
+
+/** Análisis de prop con Gemini usando el prompt profesional (solo si hay clave en servidor). */
+export const analyzeNbaProp = async (data: NbaPropPromptData): Promise<string> => {
+  const ai = getAi();
+  const response = await ai.models.generateContent({
+    model: "gemini-3-flash-preview",
+    contents: buildNbaPropsPrompt(data),
+  });
+  return response.text || "Sin respuesta del analista.";
 };
 
-export const getMatchInsight = async (match: Match, type: 'analysis' | 'picks' | 'summary' | 'combined' | 'lineups' | 'h2h' | 'standings', lang: Language): Promise<string> => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-  const languageName = getLanguageName(lang);
-  
-  // Intentar obtener datos de API-Football para enriquecer el contexto si es fútbol
-  let apiFootballContext = "";
-  let sportmonksContext = "";
 
-  if (match.sport === 'football') {
-    const fixtureId = !isNaN(Number(match.id)) ? Number(match.id) : null;
-    const matchDate = match.time ? match.time.split(' ')[0] : new Date().toISOString().split('T')[0]; // Fallback a hoy si no hay fecha clara
+/** Lecciones reales de Kairo Picks que todo prompt de pick debe llevar dentro. */
+export const KAIRO_LESSONS = `LECCIONES KAIRO (errores reales ya cometidos, no repetirlos)
+- Portland (26/12, error de análisis): se confundió la probabilidad implícita de la cuota (72,3%) con análisis propio cuando el motor daba 51,6%, sin mirar bajas. La cuota NO es análisis. Si modelo y mercado difieren más de 10 puntos sin explicación con datos, alarma y no se apuesta.
+- Arsenal en directo (27/12, varianza con buen precio): entrada correcta a 1,80 dominando, gol en el 71' y empate a balón parado en el 80'. Falló el resultado, no la decisión. Lección: en directo se vigila hasta el final y se valora cash out/cobertura tras marcar, sobre todo favorito visitante defendiendo ventaja corta. Distingue siempre error de análisis de varianza con buen precio; no bajes el listón ni persigas pérdidas por una varianza.
+- LaVine prop (27/12, 92,7% y falló 1/7 triples): un >80%, incluso un 92%, no es seguro: existe la noche torcida, las faltas tempranas y el blowout. Por eso el pick exige distribución completa, checklist y cuota que compense el fallo que va a llegar; stake según plan, nunca subir para recuperar.
+- Checklist completa u «sin pick»: si falta un factor clave y no se puede verificar, el veredicto máximo es observación. Decir «sin pick hoy» es un acierto del sistema, no un fracaso.`;
 
-    try {
-      const promises: Promise<any>[] = [];
-      
-      // API Football
-      if (fixtureId) {
-        promises.push(getMatchPredictions(fixtureId));
-        promises.push(getMatchLineups(fixtureId));
-        promises.push(getMatchEvents(fixtureId));
-      } else {
-        promises.push(Promise.resolve(null), Promise.resolve(null), Promise.resolve(null));
-      }
+/**
+ * Prompt del botón de pick de FÚTBOL (Kairo Picks), en tres pasos, adaptado a
+ * pre-partido. Es el prompt de Juan: análisis completo con estructura,
+ * analista que solo da picks >80% y el pick a realizar en negrita.
+ * Los datos se pasan ya calculados desde la fuente real; lo que no exista
+ * se marca «sin dato», nunca se inventa.
+ */
+export const FOOTBALL_PICK_PROMPT = `Actúa en tres pasos, en este orden, sin mezclarlos.
 
-      // Sportmonks (usamos nombres y fecha para buscar)
-      promises.push(getSportmonksPredictions(match.homeTeam, match.awayTeam, matchDate));
+PASO 1 · ANÁLISIS COMPLETO DEL PARTIDO (pre-partido)
+Estructura en pantalla, bloque a bloque, citando la fuente de cada bloque:
+1. Contexto: competición, jornada/fecha, qué se juega cada equipo, clasificación y rachas recientes.
+2. Plantillas: bajas, dudas y sancionados de cada equipo con semáforo 🟢 disponible / 🟡 duda / 🔴 baja. Si no hay parte fiable, «sin dato».
+3. Táctica y alineaciones probables: sistema esperado y once probable SOLO si hay fuente citada; sin fuente, «sin dato», no inventes onces.
+4. Estadísticas reales recientes (últimos 10): goles a favor/en contra, xG/xGA si hay dato, tiros y tiros a puerta, rendimiento casa/fuera, BTTS y Over/Under históricos, y H2H directo.
+5. Factores externos: descanso, calendario/congestión, viajes, clima, árbitro, motivación y rotaciones previsibles.
+6. Probabilidades: 1X2, BTTS sí/no y Over/Under 2.5, explicando de qué datos salen.
+7. Conclusión con las 3 claves del partido.
+Reglas: dato que no exista en los datos que te paso = «sin dato». Nada de cifras de memoria. Si el partido ya se jugó, avisa de que es post-partido y analiza lo que pasó en vez de pronosticar.
 
-      const [predictions, lineups, events, smData] = await Promise.all(promises);
+PASO 2 · ANALISTA DE APUESTAS
+Con el análisis anterior, revisa: forma últimos 10, H2H, bajas, xG/posesión/tiros, córners, tarjetas y árbitro, clima y motivación, y tiros a puerta de los jugadores clave. Cada factor con dato o «sin dato».
+Devuelve SOLO picks con probabilidad estimada >80%, ordenados de mayor a menor probabilidad, conciso: mercado, selección, probabilidad, cuota si la hay y una línea de motivo. Si ninguno pasa el 80%, dilo claro: «sin pick >80% hoy». Nada de bajar el listón para rellenar. Aviso si el modelo difiere más de 10 puntos de la cuota de la casa sin explicación con datos.
 
-      if (predictions) {
-        apiFootballContext += `
-DATOS TÉCNICOS DE API-FOOTBALL:
-- Consejo: ${predictions.advice}
-- Ganador probable: ${predictions.winner}
-- Probabilidades: Local ${predictions.probabilities.home}, Empate ${predictions.probabilities.draw}, Visitante ${predictions.probabilities.away}
-- Comparativa (Local vs Visitante): 
-  * Forma: ${predictions.comparison.form.home} vs ${predictions.comparison.form.away}
-  * Ataque: ${predictions.comparison.att.home} vs ${predictions.comparison.att.away}
-  * Defensa: ${predictions.comparison.def.home} vs ${predictions.comparison.def.away}
-- H2H Reciente: ${predictions.h2h.map((h: any) => `${h.date}: ${h.home} ${h.score} ${h.away}`).join(' | ')}
-`;
-      }
+PASO 3 · EL PICK A REALIZAR
+Cierra con una sola línea: el pick a realizar, en negrita, con mercado, selección, probabilidad y cuota. Si no hay pick >80%, la línea es **Sin pick hoy: nada supera el 80%**.
+Nada de «seguro» ni promesas. +18 · Juega con responsabilidad.
 
-      if (lineups && lineups.length > 0) {
-        apiFootballContext += `
-ALINEACIONES CONFIRMADAS/PROBABLES (API-FOOTBALL):
-${lineups.map((l: any) => `
-* ${l.team.name} (${l.formation}):
-  - XI: ${l.startXI.map((p: any) => `${p.player.name} (${p.player.pos})`).join(', ')}
-`).join('')}
-`;
-      }
+${KAIRO_LESSONS}`;
 
-      if (events && events.length > 0) {
-        apiFootballContext += `
-EVENTOS EN VIVO / RECIENTES:
-${events.map((e: any) => `- [${e.time.elapsed}'] ${e.type}: ${e.player.name} ${e.detail ? `(${e.detail})` : ''} [${e.team.name}]`).join('\n')}
-`;
-      }
 
-      if (smData) {
-        sportmonksContext = `
-DATOS TÉCNICOS DE SPORTMONKS:
-- Partido Identificado: ${smData.name}
-- Fecha/Hora: ${smData.starting_at}
-- Predicciones Disponibles: ${smData.predictions && smData.predictions.length > 0 
-    ? smData.predictions.map((p: any) => `${p.type}: ${JSON.stringify(p.predictions)}`).join(' | ') 
-    : 'No hay predicciones detalladas en Sportmonks para este plan/partido.'}
-`;
-      }
-    } catch (e) {
-      console.error("Error fetching multi-api context:", e);
-    }
-  }
+/** Prompt del botón de pick de NBA: tres pasos, igual de exigente que fútbol. */
+export const NBA_PICK_PROMPT = `Actúa en tres pasos, en este orden, sin mezclarlos. Es NBA: el contexto manda tanto como el talento.
 
-  if (type === 'analysis' || type === 'summary' || type === 'lineups' || type === 'h2h' || type === 'standings') {
-    let specificInstruction = "";
-    if (type === 'summary') specificInstruction = "Genera un resumen conciso del partido.";
-    if (type === 'analysis') specificInstruction = "Realiza un análisis profundo del partido comparando datos de API-Football y Sportmonks.";
-    if (type === 'lineups') specificInstruction = "Muestra las alineaciones confirmadas o probables. Si hay datos de API-Football, úsalos. Si no, búscalas.";
-    if (type === 'h2h') specificInstruction = "Analiza el historial de enfrentamientos directos (H2H) entre ambos equipos.";
-    if (type === 'standings') specificInstruction = "Muestra la clasificación actual de la liga para ambos equipos.";
+PASO 1 · ANÁLISIS COMPLETO DEL PARTIDO (pre-partido)
+Estructura en pantalla, bloque a bloque, citando la fuente de cada bloque:
+1. Contexto: balance y posición, rachas, casa/fuera, qué se juega cada equipo y hora del partido (ojo a partidos tempranos y tras festivos).
+2. Plantillas: bajas, dudas y regresos de cada equipo con semáforo 🟢 disponible / 🟡 duda / 🔴 baja, y qué redistribución de minutos/tiros provoca cada baja. Sin parte fiable, «sin dato» y el pick queda condicionado.
+3. Rotación y matchup: quinteto probable solo con fuente citada, emparejamientos clave, defensa rival por posición y quién defiende a la estrella.
+4. Estadísticas reales recientes (últimos 10): puntos a favor/en contra, diferencial, ritmo/pace si hay dato, forma casa/fuera, back-to-back y gira, y H2H directo.
+5. Factores externos: descanso, partidos en 4/6 días, viaje y cambio de huso, motivación, riesgo de blowout y de sentar titulares.
+6. Probabilidades: ganador, hándicap y total si hay datos para estimarlos, explicando de qué salen. Props de jugador solo con distribución (mediana, desviación, hit rate), nunca solo con la media.
+7. Conclusión con las 3 claves del partido.
+Reglas: dato que no exista en los datos que te paso = «sin dato». Favorito visitante a cuota baja exige ventaja clara en la checklist, no solo mejor récord. Si el partido ya se jugó, avisa de que es post-partido.
 
-    const prompt = `${specificInstruction} para el partido ${match.homeTeam} vs ${match.awayTeam} en la liga ${match.league}. 
-${apiFootballContext}
-${sportmonksContext}
+PASO 2 · ANALISTA DE APUESTAS
+Checklist NBA obligatoria completa: bajas/dudas de ambos, descanso y back-to-back, gira/viaje, hora temprana, forma últimos 10, pace, matchup, blowout y redistribución por bajas. Cada factor con dato o «sin dato».
+Devuelve SOLO picks con probabilidad estimada >80% Y cuota que compense (probabilidad × cuota > 1,05), ordenados de mayor a menor probabilidad, conciso: mercado, selección, probabilidad, cuota y una línea de motivo. Combinadas solo si cada pata tiene valor propio; nunca para llegar a una cuota. Si nada pasa, «sin pick >80% hoy».
 
-INSTRUCCIÓN ADICIONAL: Usa Google Search para obtener los datos más actualizados si es necesario.
-Idioma: ${languageName}.`;
+PASO 3 · EL PICK A REALIZAR
+Una sola línea: el pick a realizar, en negrita, con mercado, selección, probabilidad y cuota, más el plan de vigilancia en directo (cuándo valorar cash out/cobertura). Si no hay pick que pase checklist y cuota, la línea es **Sin pick hoy: nada supera el 80% con checklist completa y cuota que compense**.
+Nada de «seguro» ni promesas. +18 · Juega con responsabilidad.
 
-    const response = await ai.models.generateContent({ 
-      model: "gemini-3.1-pro-preview", 
-      contents: prompt, 
-      config: { tools: [{ googleSearch: {} }] } 
-    });
-    return response.text || "No disponible.";
-  }
+${KAIRO_LESSONS}`;
 
-  if (type === 'combined') {
-    const combinedPrompt = `🧠 ROL: Arquitecto de Apuestas Combinadas de Élite. Tu objetivo es crear una "BET BUILDER" o "COMBINADA" para un MISMO PARTIDO.
+/** Compatibilidad: el prompt genérico anterior es el de fútbol. */
+export const MATCH_PICK_PROMPT = FOOTBALL_PICK_PROMPT;
 
-👉 PARTIDO: ${match.homeTeam} vs ${match.awayTeam} (${match.league}).
-${apiFootballContext}
-${sportmonksContext}
+export interface MatchPickPromptData {
+  partido: string;
+  competicion: string;
+  fechaHora: string;
+  estado: string;
+  datos: string;
+  deporte?: "football" | "basketball";
+}
 
-🔍 REGLAS DE CONSTRUCCIÓN:
-1. Genera entre 4 y 6 selecciones individuales para este partido.
-2. CADA SELECCIÓN DEBE SER EXPLÍCITA: No pongas solo "+4.5", pon "Más de 4.5 Córners Totales" o "Más de 1.5 Tarjetas para el equipo local".
-3. CADA SELECCIÓN DEBE TENER UNA CUOTA ESTIMADA INDIVIDUAL (ej: 1.40, 1.80).
-4. Busca mercados variados: Córners, Tarjetas, Tiros a puerta, Goles, Faltas.
+/** Monta el prompt del botón pick con los datos reales ya calculados por la app. */
+export const buildMatchPickPrompt = (data: MatchPickPromptData): string => `${data.deporte === "basketball" ? NBA_PICK_PROMPT : FOOTBALL_PICK_PROMPT}
 
-✅ ESTRUCTURA DE SALIDA OBLIGATORIA:
-[COMBINADA_START]
-🔥 **ESTRATEGIA:** [Nombre de la estrategia, ej: Dominio Local / Juego Agresivo]
+PARTIDO
+- ${data.partido} · ${data.competicion} · ${data.fechaHora} · Estado: ${data.estado}
 
-📋 **BLOQUES DE SELECCIÓN:**
-[LEG_START]
-🎯 **MERCADO:** [Nombre explícito del mercado: ej. Córners Totales, Tarjetas, Tiros a Puerta de X jugador]
-🏆 **SELECCIÓN:** [Ej: Más de 8.5 Córners]
-💰 **CUOTA ESTIMADA:** [Ej: 1.55]
-💡 **RAZÓN:** [Breve explicación estadística]
-[LEG_END]
+DATOS (fuente pública ESPN, calculados por la app; lo que no aparezca es «sin dato»)
+${data.datos}`;
 
-[Repetir bloque LEG para cada selección, mínimo 4]
-
-🧠 **ANÁLISIS DE SINERGIA:**
-[Explica por qué estas selecciones combinan bien]
-
-🧠 **CÓDIGO:** [CB-XXXX]
-[COMBINADA_END]
-
-Si no hay datos suficientes, responde:
-🚫 "COMBINADA BLOQUEADA - DATOS INSUFICIENTES"
-
-Idioma: ${languageName.toUpperCase()}`;
-
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-3.1-pro-preview",
-        contents: combinedPrompt,
-        config: { tools: [{ googleSearch: {} }] },
-      });
-      return response.text || "Error en el sistema de combinadas.";
-    } catch (error) { return "Error de análisis."; }
-  }
-
-  // PROTOCOLO DE PICKS POR DEPORTE
-  let pickPrompt = "";
-  if (match.sport === 'basketball') {
-    pickPrompt = `🧠 ROL: Sistema predictivo élite de baloncesto profesional. Buscas picks inevitables (Probabilidad ≥90%).
-
-👉 PARTIDO: ${match.homeTeam} vs ${match.awayTeam} (${match.league}).
-
-📛 REGLA DE ORO: Si el resultado no puede predecirse con alta solidez (>90%), NO GENERES PICK. Responde únicamente con el código de bloqueo.
-
-🧱 PROTOCOLO DE 6 CAPAS:
-1. Estadística Cruzada (Puntos, TC%, 3P%, Rating Off/Def, Pace de últimos 10 juegos).
-2. Contexto Situacional (¿Qué se juegan?, Back-to-back, viaje, motivación, rotación rival).
-3. Alineaciones/Rotación (Confirmada ≥90%. Si falta un top 3, anular).
-4. Estilo Proyectado (Pace estimado, sistema de juego).
-5. Match-up específico (Defensa vs estilo rival, net rating del cuadro esperado).
-6. Mercado de Alta Precisión: Solo [T1] Total puntos, [C1] Handicap puntos, [H1] Ganador 1T/2T, [R1] Margen exacto, [O1] O/U Equipo.
-
-✅ ESTRUCTURA DE SALIDA (SOLO SI SE CUMPLE TODO):
-[PICK_START]
-🎯 **CONFIANZA:** XX%
-⚡ **MERCADO:** [T1/C1/H1/R1/O1]
-🏆 **SELECCIÓN:** [Selección]
-💡 **LÓGICA CONVERGENTE:**
-1. [Estadística: Pace y Ratings]
-2. [Contexto y motivación]
-3. [Confirmación de alineación]
-4. [Ventaja táctica en Match-up]
-🧠 **CÓDIGO VALIDACIÓN:** C1–C2–C3–C4–C5–C6
-[PICK_END]
-
-Si no hay seguridad extrema, responde SIEMPRE:
-414: ⛔ PICK BLOQUEADO – NO HAY SEGURIDAD ≥90%
-415: Razón: [Indicar brevemente: descanso activo, ritmo incierto, baja clave, etc.]
-
-Idioma: ${languageName.toUpperCase()}`;
-  } else {
-    // Protocolo Fútbol (5 capas actualizadas)
-    pickPrompt = `🧠 ROL: Analista de apuestas profesional ultra especializado en picks con probabilidad ≥90%.
-
-👉 PARTIDO: ${match.homeTeam} vs ${match.awayTeam} (${match.league}).
-${apiFootballContext}
-${sportmonksContext}
-
-🔍 FASE 2 – COMPARATIVA MULTI-API:
-Compara los datos de API-Football y Sportmonks. Si ambas coinciden en una tendencia, la confianza aumenta. Si discrepan, prioriza la que tenga datos más recientes o mayor profundidad estadística.
-
-🔍 FASE 1 – ANÁLISIS EN 5 CAPAS:
-1. Estadística Pura (Goles, xG, Over/Under, Fouls, corners, local/visitante).
-2. Contexto Decisivo (Motivación, historial directo, factor localía).
-3. Alineaciones (Presencia de figuras críticas, rotaciones).
-4. Estilo de Juego (Ritmo, posesión, patrón táctico).
-5. Mercados permitidos: Handicap corners (C1), Faltas (F1), Ambos marcan NO (G1), Doble Oportunidad (D1), Under 3.5 (U1).
-
-✅ FASE 2 – SALIDA (SOLO SI SE CUMPLE TODO):
-[PICK_START]
-🎯 **CONFIANZA:** XX%
-⚡ **MERCADO:** [Mercado]
-🏆 **SELECCIÓN:** [Selección]
-💡 **LÓGICA CONVERGENTE:**
-1. [Estadística: % respaldo]
-2. [Contexto o motivación]
-3. [Alineación clave]
-4. [Estilo de juego]
-🧠 **CÓDIGO CONVERGENCIA:** [C1–C2–C3–C4–C5]
-[PICK_END]
-
-Si no se cumple la seguridad extrema, responde:
-🚫 “PICK BLOQUEADO – NO CUMPLE CRITERIOS DE SEGURIDAD”
-[Motivo exacto del bloqueo]
-
-Idioma: ${languageName.toUpperCase()}`;
-  }
-
-  try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3.1-pro-preview",
-      contents: pickPrompt,
-      config: { tools: [{ googleSearch: {} }] },
-    });
-    return response.text || "Error en el sistema de predicción.";
-  } catch (error) { return "Error de análisis."; }
-};
-
-export const fetchBasketballMatchesOnly = async (params: any) => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-  const leagueQuery = params.query ? `competición "${params.query}"` : 'NBA, Euroliga y ligas principales';
-  
-  const prompt = `ROL: Analista experto de Baloncesto. USA GOOGLE SEARCH OBLIGATORIAMENTE.
-  Busca el calendario OFICIAL para la fecha EXACTA: ${params.date}.
-  Liga: ${leagueQuery}. Solo partidos confirmados para ese día específico.
-  
-  FORMATO JSON ESTRICTO:
-  {"groups": [{"country": "string", "league": "string", "matches": [{"id": "id", "homeTeam": "nombre", "awayTeam": "nombre", "homeTeamId": "string", "awayTeamId": "string", "homeLogo": "url", "awayLogo": "url", "time": "HH:MM", "status": "scheduled", "score": "", "briefStatus": "Fase Regular"}]}]}`;
-
-  try {
-    const response = await ai.models.generateContent({ 
-      model: "gemini-3.1-pro-preview", 
-      contents: prompt, 
-      config: { tools: [{ googleSearch: {} }], responseMimeType: "application/json" } 
-    });
-    
-    const parsed = safeJsonParse(response.text || '{"groups":[]}');
-    const groupsRaw = (parsed?.groups || []).map((g: any) => ({ 
-      ...g, 
-      matches: (g.matches || []).map((m: any) => ({ 
-        ...m, 
-        date: params.date,
-        sport: 'basketball', 
-        league: g.league, 
-        country: g.country 
-      })) 
-    }));
-    
-    const groups = await Promise.all(groupsRaw.map(async (g: any) => {
-      const matchesWithOdds = await fetchOddsForMatches(g.matches, 'basketball');
-      return { ...g, matches: matchesWithOdds };
-    }));
-
-    return { groups, sources: response.candidates?.[0]?.groundingMetadata?.groundingChunks || [] };
-  } catch (e) { 
-    console.error("Error in fetchBasketballMatchesOnly:", e);
-    return { groups: [], sources: [] }; 
-  }
-};
-
-export const fetchLeagueMatchCounts = async (date: string, sport: Sport, lang: Language) => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-  const prompt = `Conteo de partidos por liga para ${date} en ${sport}. JSON: {"NombreLiga": numero_partidos}.`;
-  try {
-    const response = await ai.models.generateContent({ 
-      model: 'gemini-3-flash-preview', 
-      contents: prompt, 
-      config: { tools: [{ googleSearch: {} }], responseMimeType: "application/json" } 
-    });
-    return safeJsonParse(response.text || '{}') || {};
-  } catch (e) { return {}; }
+/** Análisis en tres pasos con Gemini (solo si hay clave en servidor). */
+export const analyzeMatchPick = async (data: MatchPickPromptData): Promise<string> => {
+  const ai = getAi();
+  const response = await ai.models.generateContent({
+    model: "gemini-3-flash-preview",
+    contents: buildMatchPickPrompt(data),
+  });
+  return response.text || "Sin respuesta del analista.";
 };

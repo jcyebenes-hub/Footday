@@ -2,7 +2,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Language, Sport, FavoriteLeague } from '../types';
 import { translations } from '../utils/translations';
-import { fetchLeagueMatchCounts } from '../services/geminiService';
+import { fetchLeagueMatchCounts } from '../services/engineService';
 
 interface Cup {
   name: string;

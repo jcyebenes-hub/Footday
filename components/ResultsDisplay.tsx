@@ -3,7 +3,7 @@ import React, { useState, useMemo } from 'react';
 import { MatchResponse, Match, Language, FavoritesState } from '../types';
 import { translations } from '../utils/translations';
 import TeamLogo from './TeamLogo';
-import MatchesList from './MatchesList';
+import FlashJornada from './FlashJornada';
 
 interface ResultsDisplayProps {
   data: MatchResponse | null;
@@ -22,19 +22,12 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ data, isLoading, error,
   const isRTL = lang === 'ar';
 
   const filterMatches = (match: Match): boolean => {
-    const status = match.statusShort?.toUpperCase() || '';
-    
     switch (activeFilter) {
-      case 'live':
-        return ['LIVE', '1H', '2H', 'HT', 'ET', 'P', 'BT'].includes(status);
-      case 'scheduled':
-        return ['TBD', 'NS'].includes(status) || (!status && !!match.time);
-      case 'finished':
-        return ['FT', 'AET', 'PEN'].includes(status);
-      case 'suspended':
-        return ['PST', 'CANC', 'ABD', 'SUSP', 'INT'].includes(status);
-      default:
-        return true;
+      case 'live': return match.status === 'live';
+      case 'scheduled': return match.status === 'scheduled';
+      case 'finished': return match.status === 'finished';
+      case 'suspended': return match.status === 'postponed' || match.status === 'cancelled';
+      default: return true;
     }
   };
 
@@ -104,15 +97,21 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ data, isLoading, error,
         <div className="w-20 h-20 bg-gray-50 dark:bg-white/5 rounded-full flex items-center justify-center mx-auto mb-6">
           <i className="fas fa-calendar-times text-4xl text-gray-300 dark:text-[#232323]"></i>
         </div>
-        <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase mb-2">Sin actividad oficial</h3>
+        <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase mb-2">Sin partidos en la fuente</h3>
         <p className="text-gray-500 dark:text-[#6E6E6E] font-medium max-w-sm mx-auto leading-relaxed">
           {lang === 'es' 
-            ? "No hay partidos programados para esta competición en la fecha seleccionada."
+            ? "La fuente respondió bien, pero no hay partidos de las competiciones cubiertas en esa fecha. Prueba otra fecha o competición."
             : t.noMatches || "No games scheduled for this date."}
         </p>
       </div>
     );
   }
+
+  const warningsBlock = data.warnings && data.warnings.length > 0 ? (
+    <div className="mt-6 p-4 bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/20 rounded-xl text-amber-800 dark:text-amber-300 text-sm space-y-1">
+      {data.warnings.map((warning, i) => <p key={i}>{warning}</p>)}
+    </div>
+  ) : null;
 
   // Convert MatchGroup[] to Record<string, Match[]> for MatchesList
   const matchesByLeague: Record<string, Match[]> = {};
@@ -177,12 +176,9 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ data, isLoading, error,
 
         {renderFilterBar()}
         
+        {warningsBlock}
         {totalMatches > 0 ? (
-          <MatchesList 
-            matchesByLeague={matchesByLeague} 
-            onMatchClick={(match, action) => onMatchClick({ ...match, league: match.league, country: match.country }, action)}
-            favorites={favorites}
-          />
+          <FlashJornada data={filteredData!} onMatchClick={onMatchClick} />
         ) : (
           <div className="py-20 text-center bg-white dark:bg-[#121212] rounded-3xl border border-dashed border-gray-200 dark:border-[#232323]">
             <i className="fas fa-search text-4xl text-gray-200 dark:text-[#232323] mb-4"></i>
@@ -224,94 +220,11 @@ const ResultsDisplay: React.FC<ResultsDisplayProps> = ({ data, isLoading, error,
         </span>
       </div>
 
+      {warningsBlock}
       {renderFilterBar()}
 
       {filteredData && filteredData.groups.length > 0 ? (
-        filteredData.groups.map((group, idx) => {
-          return (
-            <div key={idx} className="space-y-4">
-              <div className={`flex items-center space-x-2 border-b border-gray-200 dark:border-[#232323] pb-2 ${isRTL ? 'space-x-reverse' : ''}`}>
-                <span className="bg-gray-100 dark:bg-[#1A1A1A] text-gray-600 dark:text-[#C8C8C8] text-[10px] font-bold px-2 py-0.5 rounded uppercase">
-                  {group.country}
-                </span>
-                <h3 className="text-lg font-bold text-gray-800 dark:text-white">{group.league}</h3>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {group.matches.map((match, mIdx) => {
-                  const isMatchFav = favorites.matches.some(m => m.id === match.id);
-                  const isHomeFav = favorites.teams.some(t => t.id === `team_${match.homeTeam}`);
-                  const isAwayFav = favorites.teams.some(t => t.id === `team_${match.awayTeam}`);
-                  const isLeagueFav = favorites.leagues.some(l => l.name === group.league);
-
-                  return (
-                    <div 
-                      key={match.id}
-                      onClick={() => onMatchClick({ ...match, league: group.league, country: group.country }, 'live')}
-                      className={`p-5 rounded-2xl border transition-all cursor-pointer group flex flex-col border-l-4 shadow-sm relative ${
-                        mIdx % 2 === 0 ? 'bg-white dark:bg-[#0D0D0D]' : 'bg-gray-50/30 dark:bg-[#1A1A1A]'
-                      } ${
-                        match.sport === 'football' 
-                          ? 'hover:border-emerald-200 dark:hover:border-emerald-900/40 border-l-emerald-500 dark:border-l-[#FF3B30]' 
-                          : 'hover:border-orange-200 dark:hover:border-orange-900/40 border-l-orange-500 dark:border-l-[#FF9500]'
-                      } border-gray-100 dark:border-[#232323] hover:shadow-lg ${isRTL ? 'border-l-0 border-r-4' : ''}`}
-                    >
-                      {(isMatchFav || isHomeFav || isAwayFav || isLeagueFav) && (
-                        <div className="absolute top-3 right-3 text-red-500 text-[10px]">
-                          <i className="fas fa-heart"></i>
-                        </div>
-                      )}
-                      <div className="match-content">
-                        <div className="team home-team">
-                          <TeamLogo 
-                            logoUrl={match.homeLogo || ''} 
-                            teamName={match.homeTeam} 
-                            size={40} 
-                          />
-                          <span className={`team-name ${isHomeFav ? 'text-red-500 font-black' : ''}`}>{match.homeTeam}</span>
-                          {match.score && (
-                            <span className="score">{match.score.split(' - ')[0]}</span>
-                          )}
-                          {renderFormDots(match.homeForm)}
-                        </div>
-                        
-                        <div className="vs-divider">
-                          {match.status === 'finished' ? (
-                            <span className="text-[10px] font-black text-red-500 dark:text-[#FF3B30] bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded uppercase tracking-widest">
-                              {t.final}
-                            </span>
-                          ) : (
-                            <span className="font-black text-[10px] opacity-50">{match.time}</span>
-                          )}
-                        </div>
-
-                        <div className="team away-team">
-                          <TeamLogo 
-                            logoUrl={match.awayLogo || ''} 
-                            teamName={match.awayTeam} 
-                            size={40} 
-                          />
-                          <span className={`team-name ${isAwayFav ? 'text-red-500 font-black' : ''}`}>{match.awayTeam}</span>
-                          {match.score && (
-                            <span className="score">{match.score.split(' - ')[1]}</span>
-                          )}
-                          {renderFormDots(match.awayForm)}
-                        </div>
-                      </div>
-
-                      {match.briefStatus && !match.briefStatus.toLowerCase().includes('programado') && (
-                        <div className="mt-2 pt-3 border-t border-gray-50 dark:border-[#232323] flex items-start space-x-2 text-[10px] font-medium text-gray-400 dark:text-[#6E6E6E]">
-                          <i className="fas fa-info-circle mt-0.5 opacity-40"></i>
-                          <p className="flex-1 italic">{match.briefStatus}</p>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })
+        <FlashJornada data={filteredData} onMatchClick={onMatchClick} />
       ) : (
         <div className="py-20 text-center bg-white dark:bg-[#121212] rounded-3xl border border-dashed border-gray-200 dark:border-[#232323]">
           <i className="fas fa-search text-4xl text-gray-200 dark:text-[#232323] mb-4"></i>

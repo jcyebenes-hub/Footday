@@ -268,7 +268,7 @@ const HeaderGame: React.FC<HeaderGameProps> = ({ progress, statusText }) => {
       <div className="absolute bottom-8 left-0 w-full flex flex-col items-center opacity-40">
         <div className="flex items-center space-x-6">
            <span className="w-2 h-2 bg-emerald-500 rounded-full animate-ping"></span>
-           <span className="text-[10px] font-black text-white uppercase tracking-[0.5em]">PickMaster Core Engine Active</span>
+           <span className="text-[10px] font-black text-white uppercase tracking-[0.5em]">Kairo Picks Core Engine Active</span>
            <span className="w-2 h-2 bg-emerald-500 rounded-full animate-ping delay-500"></span>
         </div>
         <div className="mt-2 text-[8px] font-bold text-white/50 uppercase tracking-widest italic">Personal Record: {highScore}</div>

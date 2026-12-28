@@ -11,7 +11,8 @@ import SavedPicksView from './components/SavedPicksView';
 import FavoritesView from './components/FavoritesView';
 import LiveMatchView from './components/LiveMatchView';
 import { SearchParams, MatchResponse, Match, ViewState, User, Plan, Language, Sport, ThemeMode, SavedPick, FavoritesState, FavoriteTeam, FavoriteLeague, FavoriteMatch } from './types';
-import { fetchMatches, fetchBasketballMatchesOnly } from './services/geminiService';
+import { fetchMatches, fetchBasketballMatchesOnly } from './services/engineService';
+import KairoPanel from './components/KairoPanel';
 import { translations } from './utils/translations';
 
 const App: React.FC = () => {
@@ -228,17 +229,6 @@ const App: React.FC = () => {
       name: (email || '').split('@')[0]?.toUpperCase() || 'USER'
     };
 
-    if (email === 'admin@picks.pro') {
-      newUser = {
-        ...newUser,
-        name: 'Administrator',
-        subscription: {
-          planId: 'monthly',
-          expiresAt: Date.now() + (365 * 24 * 60 * 60 * 1000)
-        }
-      };
-    }
-
     setUser(newUser);
     setShowAuthModal(false);
   };
@@ -374,6 +364,8 @@ const App: React.FC = () => {
               />
             </section>
 
+            {view === 'home' && <KairoPanel />}
+
             {view === 'savedPicks' && (
               <SavedPicksView 
                 picks={savedPicks} 
@@ -462,7 +454,7 @@ const App: React.FC = () => {
             </div>
             <h3 className="text-2xl font-black text-[#001F3F] dark:text-white text-center mb-2">{t.acceder}</h3>
             <p className="text-gray-400 dark:text-[#6E6E6E] text-center text-sm font-medium mb-8">
-              Tip: Usa <span className="text-emerald-600 dark:text-[#00FF00] font-bold">admin@picks.pro</span> para acceso administrador.
+              Acceso local: tu perfil se guarda solo en este dispositivo. Sin cobros.
             </p>
             <form onSubmit={mockLogin} className="space-y-4">
               <input 
@@ -498,7 +490,7 @@ const App: React.FC = () => {
       <footer className="bg-white dark:bg-black border-t border-gray-100 dark:border-[#232323] py-10">
         <div className="container mx-auto px-4 text-center">
           <p className="text-gray-400 dark:text-[#6E6E6E] text-xs font-bold uppercase tracking-[0.3em]">
-            © 2025 PICKMASTER PRO • IA DRIVEN SPORTS INSIGHTS
+            © 2026 KAIRO PICKS • EL MOMENTO EXACTO. LA CUOTA EXACTA. • +18 · JUEGA CON RESPONSABILIDAD
           </p>
         </div>
       </footer>

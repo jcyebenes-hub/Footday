@@ -81,7 +81,7 @@ const LoadingOverlay: React.FC<LoadingOverlayProps> = ({ isLoading, message, spo
           <div className="flex items-center space-x-3">
             <div className={`w-2.5 h-2.5 ${sport === 'football' ? 'bg-emerald-500' : 'bg-orange-500'} rounded-full animate-pulse shadow-[0_0_10px_currentColor]`}></div>
             <p className="text-white/40 font-black text-[12px] uppercase tracking-[0.5em]">
-              PickMaster Core Engine v4.2
+              Kairo Picks Core Engine v4.2
             </p>
           </div>
           

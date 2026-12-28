@@ -4,8 +4,9 @@ import { Match, Language } from '../types';
 // Fix: removed generateMatchPromoVideo as it is not exported by geminiService and not used in this component
 import { generateVideoScript } from '../services/geminiService';
 
-// Referencia visual para el usuario (Logo de Ody Lola Sound para el encabezado)
-const ODY_LOLA_LOGO = "https://i.ibb.co/Lz0zZ2hF/odylola-logo.png";
+// Logo oficial Kairo Picks (variante A), empaquetado en la app
+// @ts-ignore - asset PNG empaquetado por Vite
+import KAIRO_LOGO from '../public/icons/logo.png';
 
 declare global {
   interface AIStudio {
@@ -289,7 +290,7 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ match, prediction, lang
                 <video src={processedVideoUrl} controls autoPlay loop className="w-full h-full object-contain" />
               </div>
               <div className="flex gap-4">
-                <a href={processedVideoUrl} download="Video_Limpio_PickMaster.mp4" className="flex-1 py-4 bg-emerald-600 text-white rounded-2xl font-black text-xs uppercase shadow-xl text-center hover:scale-105 transition-transform">DESCARGAR VÍDEO</a>
+                <a href={processedVideoUrl} download="Video_Limpio_Kairo Picks.mp4" className="flex-1 py-4 bg-emerald-600 text-white rounded-2xl font-black text-xs uppercase shadow-xl text-center hover:scale-105 transition-transform">DESCARGAR VÍDEO</a>
                 <button onClick={onClose} className="flex-1 py-4 bg-white/10 text-white rounded-2xl font-black text-xs uppercase hover:bg-white/20 transition-all">VOLVER</button>
               </div>
             </div>
