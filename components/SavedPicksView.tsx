@@ -62,7 +62,7 @@ const SavedPicksView: React.FC<SavedPicksViewProps> = ({ picks, onRemove, onView
   const t = translations[lang];
   const isRTL = lang === 'ar';
   
-  const isAdmin = currentUser?.email === 'admin@picks.pro';
+  const isAdmin = false; // sin puerta trasera: el acceso es local y sin privilegios
 
   const relevantPicks = useMemo(() => {
     return [...picks]

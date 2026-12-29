@@ -1,7 +1,9 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { Match, User, Language, SavedPick, FavoritesState, FavoriteTeam, Standing } from '../types';
-import { getMatchInsight } from '../services/geminiService';
+import { getMatchInsight } from '../services/engineService';
+import { buildMatchAnalysis, MatchAnalysis } from '../services/matchAnalysis';
+import { MatchAnalysisView } from './MatchAnalysisView';
 import { getStandings, getMatchLineups, getFixtureDetails, getH2HMatches, getTeamLastMatches, getMatchInjuries } from '../api/football';
 import { translations } from '../utils/translations';
 import LoadingOverlay from './LoadingOverlay';
@@ -33,6 +35,7 @@ const MatchDetail: React.FC<MatchDetailProps> = ({
   const [lineupsData, setLineupsData] = useState<{ lineups: any[], fixture: any, injuries: any[] } | null>(null);
   const [h2hData, setH2hData] = useState<{ direct: any[], homeLast: any[], awayLast: any[] } | null>(null);
   const [selectedPickIndices, setSelectedPickIndices] = useState<Set<number>>(new Set());
+  const [analysisData, setAnalysisData] = useState<MatchAnalysis | null>(null);
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const t = translations[lang];
@@ -46,11 +49,6 @@ const MatchDetail: React.FC<MatchDetailProps> = ({
   const hasActiveSubscription = currentUser?.subscription && currentUser.subscription.expiresAt > Date.now();
 
   const handleAction = async (type: 'analysis' | 'picks' | 'summary' | 'combined' | 'lineups' | 'h2h' | 'standings') => {
-    if ((type === 'picks' || type === 'combined') && !hasActiveSubscription) {
-      onOpenSubscription();
-      return;
-    }
-
     setLoading(true);
     setInsightType(type);
     setContent(null);
@@ -58,6 +56,7 @@ const MatchDetail: React.FC<MatchDetailProps> = ({
     setLineupsData(null);
     setH2hData(null);
     setSelectedPickIndices(new Set());
+    setAnalysisData(null);
     try {
       if (type === 'standings' && isFootball) {
         const leagueIdOrName = match.leagueId || match.league;
@@ -101,6 +100,17 @@ const MatchDetail: React.FC<MatchDetailProps> = ({
           setLoading(false);
           return;
         }
+      }
+
+      if (type === 'picks') {
+        const analysis = await buildMatchAnalysis(match);
+        setAnalysisData(analysis);
+        const blocks = analysis.picks.map((pick) =>
+          `[PICK_START]\n🎯 **CONFIANZA:** ${(pick.probability * 100).toFixed(1)}%\n⚡ **MERCADO:** ${pick.market}\n🏆 **SELECCIÓN:** ${pick.selection}\n💡 **BASE:** ${pick.reason}${pick.odds ? `\n💰 **CUOTA ESTIMADA:** ${pick.odds.toFixed(2)}` : ''}\n[PICK_END]`,
+        );
+        setContent(blocks.length ? blocks.join('\n\n') : 'Sin pick >80% hoy.');
+        setLoading(false);
+        return;
       }
 
       const result = await getMatchInsight(match, type, lang);
@@ -573,7 +583,7 @@ const MatchDetail: React.FC<MatchDetailProps> = ({
           {/* Home Team */}
           <div className="space-y-6">
             <div className="flex items-center space-x-4 p-4 bg-gray-50 dark:bg-white/5 rounded-[2rem] border border-gray-100 dark:border-white/5">
-              <img src={match.homeLogo} alt="" className="w-10 h-10 object-contain" referrerPolicy="no-referrer" />
+              <TeamLogo logoUrl={match.homeLogo || ''} teamName={match.homeTeam} size={40} />
               <div>
                 <h4 className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-tighter">Últimos de {match.homeTeam}</h4>
                 <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Estado de forma reciente</p>
@@ -587,7 +597,7 @@ const MatchDetail: React.FC<MatchDetailProps> = ({
           {/* Away Team */}
           <div className="space-y-6">
             <div className="flex items-center space-x-4 p-4 bg-gray-50 dark:bg-white/5 rounded-[2rem] border border-gray-100 dark:border-white/5">
-              <img src={match.awayLogo} alt="" className="w-10 h-10 object-contain" referrerPolicy="no-referrer" />
+              <TeamLogo logoUrl={match.awayLogo || ''} teamName={match.awayTeam} size={40} />
               <div>
                 <h4 className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-tighter">Últimos de {match.awayTeam}</h4>
                 <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Estado de forma reciente</p>
@@ -679,6 +689,36 @@ const MatchDetail: React.FC<MatchDetailProps> = ({
         );
       }
       return null;
+    }
+
+    if (insightType === 'picks' && analysisData) {
+      return (
+        <div className="space-y-6">
+          <MatchAnalysisView match={match} analysis={analysisData} />
+          {analysisData.picks.length > 0 && (
+            <button
+              onClick={() => {
+                if (!onSavePick) return;
+                analysisData.picks.forEach((pick, i) => {
+                  onSavePick({
+                    id: `${match.id}_picks_${i}`,
+                    match,
+                    type: 'picks',
+                    content: `${pick.market}: ${pick.selection} · ${(pick.probability * 100).toFixed(1)}%${pick.odds ? ` · cuota ${pick.odds.toFixed(2)}` : ''} · ${pick.reason}`,
+                    prediction: `${(pick.probability * 100).toFixed(1)}% | ${pick.market} ${pick.selection}`,
+                    savedAt: Date.now(),
+                  });
+                });
+                setShowSaveConfirm(true);
+                setTimeout(() => setShowSaveConfirm(false), 3000);
+              }}
+              className="px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all shadow-xl bg-[#001F3F] dark:bg-[#FF3B30] text-white hover:scale-105 active:scale-95"
+            >
+              {showSaveConfirm ? '✓ GUARDADO' : 'GUARDAR PICKS >80%'}
+            </button>
+          )}
+        </div>
+      );
     }
 
     if (!content) return null;

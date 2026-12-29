@@ -10,6 +10,19 @@ export interface GroundingChunk {
   };
 }
 
+export interface Prediction {
+  market: string;
+  probabilities: Record<string, number>;
+  pick: string;
+  pickLabel: string;
+  confidence: number;
+  basis: string;
+  model: string;
+  expectedValues?: Record<string, number>;
+  bestValue?: { outcome: string; ev: number };
+  marketWarning?: string;
+}
+
 export interface Match {
   id: string;
   homeTeam: string;
@@ -25,6 +38,8 @@ export interface Match {
   stadium?: string;
   league: string;
   leagueId?: number;
+  competitionCode?: string;
+  prediction?: Prediction;
   leagueLogo?: string;
   country: string;
   sport: Sport;
@@ -49,6 +64,7 @@ export interface MatchGroup {
 export interface MatchResponse {
   groups: MatchGroup[];
   sources: GroundingChunk[];
+  warnings?: string[];
 }
 
 export interface SearchParams {

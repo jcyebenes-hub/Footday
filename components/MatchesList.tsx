@@ -96,7 +96,7 @@ const MatchesList: React.FC<MatchesListProps> = ({ matchesByLeague, onMatchClick
                     className="league-logo"
                     onError={(e) => {
                       if (firstMatch.leagueId) {
-                        e.currentTarget.src = `https://media.api-sports.io/football/leagues/${firstMatch.leagueId}.png`;
+                        e.currentTarget.src = 'https://cdn-icons-png.flaticon.com/512/53/53283.png';
                       } else {
                         e.currentTarget.src = 'https://cdn-icons-png.flaticon.com/512/53/53283.png';
                       }
@@ -191,6 +191,20 @@ const MatchesList: React.FC<MatchesListProps> = ({ matchesByLeague, onMatchClick
                         </div>
                       </div>
 
+                    {match.prediction && (
+                      <div className="match-odds-summary" title={match.prediction.basis}>
+                        <div className="odds-badge">
+                          <span className="odds-label">KAIRO</span>
+                          <span className="odds-value">{match.prediction.pickLabel} {(match.prediction.confidence * 100).toFixed(0)}%</span>
+                        </div>
+                        {match.prediction.bestValue && (
+                          <div className="odds-badge">
+                            <span className="odds-label">EV</span>
+                            <span className="odds-value">{match.prediction.bestValue.ev >= 0 ? '+' : ''}{(match.prediction.bestValue.ev * 100).toFixed(1)}%</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {match.odds && (
                       <div className="match-odds-summary">
                         <div className="odds-badge">
