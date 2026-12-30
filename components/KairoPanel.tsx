@@ -69,6 +69,8 @@ const KairoPanel: React.FC = () => {
         </h3>
         <span className="bg-[#001F3F] dark:bg-[#FF3B30] text-white text-[10px] font-black px-3 py-1.5 rounded-lg uppercase tracking-widest">+18 · Juega con responsabilidad</span>
       </div>
+      <DayRanking />
+
       <p className="text-gray-500 dark:text-[#C8C8C8] text-sm font-medium mb-5">
         Solo picks con probabilidad estimada del 80% o más, checklist completa y cuota que compense.
         Si nada cumple, hoy no hay pick: no forzamos.
@@ -179,8 +181,6 @@ const KairoPanel: React.FC = () => {
           </div>
         )}
       </div>
-
-      <DayRanking />
 
       <PropsNba />
 
