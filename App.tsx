@@ -14,7 +14,7 @@ import { SearchParams, MatchResponse, Match, ViewState, User, Plan, Language, Sp
 import { fetchMatches, fetchBasketballMatchesOnly } from './services/engineService';
 import KairoPanel from './components/KairoPanel';
 import GoogleLogin from './components/GoogleLogin';
-import { GoogleProfile, googleSignOut, roleForEmail } from './services/authService';
+import { GoogleProfile, googleSignOut, hasFullAccess, roleForEmail } from './services/authService';
 import { translations } from './utils/translations';
 
 const App: React.FC = () => {
@@ -255,7 +255,7 @@ const App: React.FC = () => {
     setView(view === 'favorites' ? (data ? 'results' : 'home') : 'favorites');
   };
 
-  const isPro = user?.subscription && user.subscription.expiresAt > Date.now();
+  const isPro = hasFullAccess(user);
   const displayTitle = isPro ? t.titlePro : t.title;
   const displaySubtitle = isPro ? t.subtitlePro : t.subtitle;
 

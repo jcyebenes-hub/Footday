@@ -119,3 +119,10 @@ export function googleSignOut(): void {
     // Sin sesión de Google cargada no hay nada que cerrar.
   }
 }
+
+/** Acceso total: administrador (nivel máximo) o suscripción activa. */
+export const hasFullAccess = (
+  user?: { role?: string; subscription?: { expiresAt: number } } | null,
+): boolean =>
+  user?.role === "admin" ||
+  Boolean(user?.subscription && user.subscription.expiresAt > Date.now());

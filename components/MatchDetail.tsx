@@ -8,6 +8,7 @@ import { getStandings, getMatchLineups, getFixtureDetails, getH2HMatches, getTea
 import { translations } from '../utils/translations';
 import LoadingOverlay from './LoadingOverlay';
 import TeamLogo from './TeamLogo';
+import { hasFullAccess } from '../services/authService';
 
 interface MatchDetailProps {
   match: Match;
@@ -46,7 +47,7 @@ const MatchDetail: React.FC<MatchDetailProps> = ({
   const themeText = isFootball ? 'text-emerald-600 dark:text-[#FF3B30]' : 'text-orange-500 dark:text-[#FF9500]';
   const themeBorder = isFootball ? 'border-emerald-100 dark:border-[#FF3B30]/20' : 'border-orange-100 dark:border-[#FF9500]/20';
 
-  const hasActiveSubscription = currentUser?.subscription && currentUser.subscription.expiresAt > Date.now();
+  const hasActiveSubscription = hasFullAccess(currentUser);
 
   const handleAction = async (type: 'analysis' | 'picks' | 'summary' | 'combined' | 'lineups' | 'h2h' | 'standings') => {
     setLoading(true);
