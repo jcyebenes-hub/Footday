@@ -13,6 +13,8 @@ import LiveMatchView from './components/LiveMatchView';
 import { SearchParams, MatchResponse, Match, ViewState, User, Plan, Language, Sport, ThemeMode, SavedPick, FavoritesState, FavoriteTeam, FavoriteLeague, FavoriteMatch } from './types';
 import { fetchMatches, fetchBasketballMatchesOnly } from './services/engineService';
 import KairoPanel from './components/KairoPanel';
+import GoogleLogin from './components/GoogleLogin';
+import { GoogleProfile, googleSignOut, roleForEmail } from './services/authService';
 import { translations } from './utils/translations';
 
 const App: React.FC = () => {
@@ -64,7 +66,9 @@ const App: React.FC = () => {
 
   const [user, setUser] = useState<User | null>(() => {
     const saved = localStorage.getItem('footyday_user');
-    return saved ? JSON.parse(saved) : null;
+    if (!saved) return null;
+    const parsed = JSON.parse(saved) as User;
+    return { ...parsed, role: roleForEmail(parsed.email || '') };
   });
 
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -218,22 +222,19 @@ const App: React.FC = () => {
     });
   };
 
-  const mockLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const target = e.target as any;
-    const email = target[0].value;
-    
-    let newUser: User = { 
-      id: 'usr_' + Date.now(), 
-      email: email, 
-      name: (email || '').split('@')[0]?.toUpperCase() || 'USER'
-    };
-
-    setUser(newUser);
+  const handleGoogleProfile = (profile: GoogleProfile) => {
+    setUser({
+      id: profile.id,
+      email: profile.email,
+      name: profile.name,
+      picture: profile.picture,
+      role: profile.role,
+    });
     setShowAuthModal(false);
   };
 
   const handleLogout = () => {
+    googleSignOut();
     setUser(null);
     setView('home');
   };
@@ -323,15 +324,21 @@ const App: React.FC = () => {
 
                   {user ? (
                     <div className="flex items-center space-x-3 bg-white dark:bg-[#121212] px-5 py-3 rounded-[1.5rem] border border-gray-100 dark:border-[#232323] shadow-sm relative group">
-                      <div className="w-10 h-10 bg-[#001F3F] dark:bg-[#FF3B30] rounded-xl flex items-center justify-center text-[#00FF00] dark:text-white font-black text-sm">
-                        {user.name.charAt(0)}
-                      </div>
+                      {user.picture ? (
+                        <img src={user.picture} alt="" className="w-10 h-10 rounded-xl object-cover" referrerPolicy="no-referrer" />
+                      ) : (
+                        <div className="w-10 h-10 bg-[#001F3F] dark:bg-[#FF3B30] rounded-xl flex items-center justify-center text-[#00FF00] dark:text-white font-black text-sm">
+                          {user.name.charAt(0)}
+                        </div>
+                      )}
                       <div className={`flex flex-col ${isRTL ? 'mr-3' : 'ml-1'}`}>
                         <span className="text-xs font-black text-gray-900 dark:text-white leading-none">{user.name}</span>
-                        {user.subscription && user.subscription.expiresAt > Date.now() ? (
+                        {user.role === 'admin' ? (
+                          <span className="text-[10px] text-amber-500 font-black uppercase mt-1 tracking-wider">👑 Administrador · nivel máximo</span>
+                        ) : user.subscription && user.subscription.expiresAt > Date.now() ? (
                           <span className="text-[10px] text-emerald-600 dark:text-[#00FF00] font-bold uppercase mt-1 tracking-wider">{t.suscripcionPro}</span>
                         ) : (
-                          <span className="text-[10px] text-gray-400 dark:text-[#6E6E6E] font-bold uppercase mt-1 tracking-wider">{t.gratis}</span>
+                          <span className="text-[10px] text-gray-400 dark:text-[#6E6E6E] font-bold uppercase mt-1 tracking-wider">Usuario</span>
                         )}
                       </div>
                       <button 
@@ -363,6 +370,35 @@ const App: React.FC = () => {
                 lang={lang} 
               />
             </section>
+
+            {view === 'home' && user?.role === 'admin' && (
+              <section className="mb-6 rounded-[2rem] border border-amber-300 bg-amber-50 p-6 dark:border-amber-500/30 dark:bg-amber-500/10">
+                <h3 className="text-sm font-black uppercase tracking-widest text-amber-700 dark:text-amber-300">
+                  👑 Panel de administrador
+                </h3>
+                <p className="mt-2 text-sm font-medium text-amber-800 dark:text-amber-200">
+                  Sesión de {user.email} con nivel máximo. Acceso total a la app:
+                  jornada, escáner de barro, props NBA, botón pick en tres pasos y
+                  picks guardados, sin muros de suscripción.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    onClick={() => { localStorage.removeItem('kairo_last_jornada_v1'); window.location.reload(); }}
+                    className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-black uppercase tracking-widest text-white"
+                  >
+                    Limpiar jornada guardada
+                  </button>
+                  <a
+                    href="https://github.com/jcyebenes-hub/Footday"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-xl bg-[#001F3F] px-4 py-2 text-xs font-black uppercase tracking-widest text-white"
+                  >
+                    Código en GitHub
+                  </a>
+                </div>
+              </section>
+            )}
 
             {view === 'home' && <KairoPanel />}
 
@@ -454,27 +490,9 @@ const App: React.FC = () => {
             </div>
             <h3 className="text-2xl font-black text-[#001F3F] dark:text-white text-center mb-2">{t.acceder}</h3>
             <p className="text-gray-400 dark:text-[#6E6E6E] text-center text-sm font-medium mb-8">
-              Acceso local: tu perfil se guarda solo en este dispositivo. Sin cobros.
+              Entra con tu cuenta de Gmail. Sin contraseñas nuevas y sin cobros.
             </p>
-            <form onSubmit={mockLogin} className="space-y-4">
-              <input 
-                type="email" 
-                placeholder="Email" 
-                autoComplete="email"
-                className="w-full p-4 bg-gray-50 dark:bg-[#1A1A1A] border border-gray-200 dark:border-[#232323] rounded-2xl outline-none focus:border-emerald-500 dark:focus:border-[#FF3B30] font-bold text-gray-900 dark:text-white placeholder:text-gray-300 dark:placeholder:text-[#6E6E6E]" 
-                required 
-              />
-              <input 
-                type="password" 
-                placeholder="Contraseña" 
-                autoComplete="current-password"
-                className="w-full p-4 bg-gray-50 dark:bg-[#1A1A1A] border border-gray-200 dark:border-[#232323] rounded-2xl outline-none focus:border-emerald-500 dark:focus:border-[#FF3B30] font-bold text-gray-900 dark:text-white placeholder:text-gray-300 dark:placeholder:text-[#6E6E6E]" 
-                required 
-              />
-              <button type="submit" className="w-full py-4 bg-[#001F3F] dark:bg-[#FF3B30] text-white font-black rounded-2xl shadow-xl hover:opacity-90 transition-all active:scale-95">
-                LOG IN
-              </button>
-            </form>
+            <GoogleLogin onProfile={handleGoogleProfile} />
           </div>
         </div>
       )}
