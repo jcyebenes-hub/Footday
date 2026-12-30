@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Match, MatchResponse } from "../types";
 import TeamLogo from "./TeamLogo";
 
@@ -11,6 +11,7 @@ const FlashJornada: React.FC<{
   data: MatchResponse;
   onMatchClick: (match: Match, action: "live" | "prediction") => void;
 }> = ({ data, onMatchClick }) => {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const statusLabel = (match: Match): string => {
     if (match.status === "live") return match.briefStatus || "EN JUEGO";
     if (match.status === "finished") return "FINAL";
@@ -29,14 +30,19 @@ const FlashJornada: React.FC<{
           key={`${group.country}-${group.league}`}
           className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-[#232323] dark:bg-[#121212]"
         >
-          <header className="flex items-center justify-between bg-gray-100 px-4 py-2 dark:bg-white/5">
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => ({ ...c, [`${group.country}-${group.league}`]: !c[`${group.country}-${group.league}`] }))}
+            className="flex w-full items-center justify-between bg-gray-100 px-4 py-2 text-left dark:bg-white/5"
+          >
             <h3 className="text-xs font-black uppercase tracking-widest text-gray-700 dark:text-white">
               {group.country} · {group.league}
             </h3>
             <span className="text-[10px] font-bold text-gray-400">
-              {group.matches.length} partidos
+              {group.matches.length} partidos {collapsed[`${group.country}-${group.league}`] ? "▸" : "▾"}
             </span>
-          </header>
+          </button>
+          {!collapsed[`${group.country}-${group.league}`] && (
           <ul className="divide-y divide-gray-100 dark:divide-white/5">
             {group.matches.map((match) => {
               const [homeScore, awayScore] = scoreParts(match);
@@ -82,6 +88,15 @@ const FlashJornada: React.FC<{
                         </span>
                       </span>
                     </span>
+                    {match.status === "scheduled" && match.odds?.home && (
+                      <span className="flex shrink-0 gap-1" title={`Cuotas 1X2 de referencia${match.odds.provider ? ` (${match.odds.provider})` : ""}`}>
+                        {[match.odds.home, match.odds.draw, match.odds.away].map((odd, i) => (
+                          <span key={i} className="rounded-md bg-gray-100 px-1.5 py-1 text-[10px] font-black text-gray-700 dark:bg-white/10 dark:text-gray-200">
+                            {odd ? odd.toFixed(2) : "—"}
+                          </span>
+                        ))}
+                      </span>
+                    )}
                     {confidence !== null && match.status === "scheduled" && (
                       <span
                         className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-black ${
@@ -99,6 +114,7 @@ const FlashJornada: React.FC<{
               );
             })}
           </ul>
+          )}
         </section>
       ))}
     </div>

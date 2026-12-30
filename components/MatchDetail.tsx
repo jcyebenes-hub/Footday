@@ -4,6 +4,7 @@ import { Match, User, Language, SavedPick, FavoritesState, FavoriteTeam, Standin
 import { getMatchInsight } from '../services/engineService';
 import { buildMatchAnalysis, MatchAnalysis } from '../services/matchAnalysis';
 import { MatchAnalysisView } from './MatchAnalysisView';
+import { FlashAnalysis } from './FlashAnalysis';
 import { getStandings, getMatchLineups, getFixtureDetails, getH2HMatches, getTeamLastMatches, getMatchInjuries } from '../api/football';
 import { translations } from '../utils/translations';
 import LoadingOverlay from './LoadingOverlay';
@@ -101,6 +102,13 @@ const MatchDetail: React.FC<MatchDetailProps> = ({
           setLoading(false);
           return;
         }
+      }
+
+      if (type === 'analysis') {
+        const analysis = await buildMatchAnalysis(match);
+        setAnalysisData(analysis);
+        setLoading(false);
+        return;
       }
 
       if (type === 'picks') {
@@ -690,6 +698,14 @@ const MatchDetail: React.FC<MatchDetailProps> = ({
         );
       }
       return null;
+    }
+
+    if (insightType === 'analysis' && analysisData) {
+      return (
+        <div className="space-y-4">
+          <FlashAnalysis match={match} analysis={analysisData} />
+        </div>
+      );
     }
 
     if (insightType === 'picks' && analysisData) {
