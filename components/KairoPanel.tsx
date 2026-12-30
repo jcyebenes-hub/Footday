@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { calibrationSummary } from '../services/calibration';
 import { fetchMatches } from '../services/engineService';
 import { PropsNba } from './PropsNba';
+import { DayRanking } from './DayRanking';
 import type { Match } from '../types';
 
 /**
@@ -178,6 +179,8 @@ const KairoPanel: React.FC = () => {
           </div>
         )}
       </div>
+
+      <DayRanking />
 
       <PropsNba />
 
