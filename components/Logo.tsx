@@ -1,6 +1,5 @@
 import React from 'react';
-// @ts-ignore - asset PNG empaquetado por Vite
-import logoUrl from '../public/icons/logo.png';
+import { KAIRO_LOGO_DATA as logoUrl } from '../services/logoData';
 
 interface LogoProps {
   className?: string;

@@ -23,7 +23,12 @@ version = sys.argv[1] if len(sys.argv) > 1 else json.loads((ROOT / "package.json
 html = (DIST / "index.html").read_text()
 js = next((DIST / "assets").glob("index-*.js")).read_text()
 css = next((DIST / "assets").glob("index-*.css")).read_text()
-icon = base64.b64encode((DIST / "icons/icon-192.png").read_bytes()).decode()
+icon_path = DIST / "icons/icon-192.png"
+if icon_path.exists():
+    icon = base64.b64encode(icon_path.read_bytes()).decode()
+else:
+    import re as _re
+    icon = _re.search(r'base64,([A-Za-z0-9+/=]+)', (ROOT / "services/logoData.ts").read_text()).group(1)
 html = re.sub(r'<link rel="manifest"[^>]*>', "", html)
 html = re.sub(r'<link rel="icon"[^>]*>', f'<link rel="icon" type="image/png" href="data:image/png;base64,{icon}" />', html)
 html = re.sub(r'<link rel="apple-touch-icon"[^>]*>', f'<link rel="apple-touch-icon" href="data:image/png;base64,{icon}" />', html)

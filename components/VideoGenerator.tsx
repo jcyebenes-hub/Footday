@@ -5,8 +5,7 @@ import { Match, Language } from '../types';
 import { generateVideoScript } from '../services/geminiService';
 
 // Logo oficial Kairo Picks (variante A), empaquetado en la app
-// @ts-ignore - asset PNG empaquetado por Vite
-import KAIRO_LOGO from '../public/icons/logo.png';
+import { KAIRO_LOGO_DATA as KAIRO_LOGO } from '../services/logoData';
 
 declare global {
   interface AIStudio {
