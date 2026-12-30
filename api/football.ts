@@ -41,7 +41,7 @@ export const getLeagueIdByName = async (_name: string, _country?: string): Promi
 
 export const getStandings = async (leagueId: number | string, _date?: string, _season?: number): Promise<any | null> => {
   const league =
-    KAIRO_LEAGUES.find((l) => l.code === String(leagueId)) ?? resolveLeague(String(leagueId));
+    KAIRO_LEAGUES.find((l) => l.code === String(leagueId) || l.name.toLowerCase() === String(leagueId).toLowerCase()) ?? resolveLeague(String(leagueId));
   if (!league) throw new Error("Clasificación no disponible: competición no cubierta por la fuente actual.");
   const data = await fetchJsonRobust(
     `https://site.api.espn.com/apis/v2/sports/soccer/${league.espn}/standings`,

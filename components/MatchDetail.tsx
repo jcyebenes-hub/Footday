@@ -61,7 +61,7 @@ const MatchDetail: React.FC<MatchDetailProps> = ({
     setAnalysisData(null);
     try {
       if (type === 'standings' && isFootball) {
-        const leagueIdOrName = match.leagueId || match.league;
+        const leagueIdOrName = match.competitionCode || match.leagueId || match.league;
         if (leagueIdOrName) {
           const standings = await getStandings(leagueIdOrName, match.date);
           if (standings) {
@@ -1090,7 +1090,7 @@ const MatchDetail: React.FC<MatchDetailProps> = ({
         </div>
 
         <div ref={contentRef} className="max-w-4xl mx-auto">
-          {(content || standingsData || lineupsData || h2hData) && !loading && renderContent()}
+          {(content || standingsData || lineupsData || h2hData || analysisData) && !loading && renderContent()}
         </div>
       </div>
       
