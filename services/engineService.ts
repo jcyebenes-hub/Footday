@@ -33,7 +33,7 @@ export interface KairoLeague {
   homeAdv: number;
   /** Peso inicial del empate en la liga (prior; más alto = menos empates). */
   drawBase: number;
-  /** 'barro' = liga menor/lejana: solo entra en el escáner, no en la jornada por defecto. */
+  /** 'barro' = liga menor/lejana: entra en la jornada tras las principales. */
   tier?: "core" | "barro";
 }
 
@@ -98,6 +98,14 @@ export const KAIRO_LEAGUES: KairoLeague[] = [
   { code: "ken.1", espn: "ken.1", name: "Premier League (Kenia)", country: "Kenia", homeAdv: 0.36, drawBase: -0.24, tier: "barro", aliases: ["kenia"] },
   { code: "uga.1", espn: "uga.1", name: "Premier League (Uganda)", country: "Uganda", homeAdv: 0.36, drawBase: -0.24, tier: "barro", aliases: ["uganda"] },
   { code: "zam.1", espn: "zam.1", name: "Super League (Zambia)", country: "Zambia", homeAdv: 0.36, drawBase: -0.24, tier: "barro", aliases: ["zambia"] },
+  { code: "ksa.1", espn: "ksa.1", name: "Saudi Pro League", country: "Arabia Saudí", homeAdv: 0.34, drawBase: -0.26, tier: "barro", aliases: ["arabia", "saudi", "liga saudi"] },
+  { code: "club.friendly", espn: "club.friendly", name: "Amistosos de clubes", country: "Internacional", homeAdv: 0.2, drawBase: -0.25, tier: "barro", aliases: ["amistosos", "friendly"] },
+  { code: "aus.w.1", espn: "aus.w.1", name: "A-League Women", country: "Australia", homeAdv: 0.32, drawBase: -0.27, tier: "barro", aliases: ["australia femenino"] },
+  { code: "ind.1", espn: "ind.1", name: "Indian Super League", country: "India", homeAdv: 0.34, drawBase: -0.25, tier: "barro", aliases: ["india"] },
+  { code: "tha.1", espn: "tha.1", name: "Thai League 1", country: "Tailandia", homeAdv: 0.34, drawBase: -0.25, tier: "barro", aliases: ["tailandia"] },
+  { code: "idn.1", espn: "idn.1", name: "Liga 1 (Indonesia)", country: "Indonesia", homeAdv: 0.36, drawBase: -0.25, tier: "barro", aliases: ["indonesia"] },
+  { code: "mys.1", espn: "mys.1", name: "Super League (Malasia)", country: "Malasia", homeAdv: 0.34, drawBase: -0.25, tier: "barro", aliases: ["malasia"] },
+  { code: "sgp.1", espn: "sgp.1", name: "Premier League (Singapur)", country: "Singapur", homeAdv: 0.34, drawBase: -0.25, tier: "barro", aliases: ["singapur"] },
 ];
 
 const normalize = (value: string): string =>
@@ -514,13 +522,13 @@ async function footballFromEspn(date: string, query?: string): Promise<MatchResp
   const warnings: string[] = [];
   const onlyLeague = resolveLeague(query);
   const scanner = /^(barro|radar|escaner|escáner|todas|scanner)$/i.test((query ?? "").trim());
-  const leagues = onlyLeague ? [onlyLeague] : scanner ? KAIRO_LEAGUES : KAIRO_LEAGUES.filter((l) => l.tier !== "barro");
+  const leagues = onlyLeague ? [onlyLeague] : KAIRO_LEAGUES;
   // La jornada en hora de Madrid puede caer en la fecha anterior de la
   // fuente (partidos de madrugada): se piden dos fechas y se filtra.
   const dates = [shiftDate(date, -1), date];
 
   const boardJobs = leagues.flatMap((league) =>
-    (scanner && league.tier === "barro" ? [date] : dates).map((d) => ({ league, d })),
+    (league.tier === "barro" ? [date] : dates).map((d) => ({ league, d })),
   );
   const boards = await mapLimit(boardJobs, 12, async ({ league, d }) => ({
     league,
